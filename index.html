@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>GlobalTalk — Instant Translator</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0b0e14" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #151a24; --border: #232a38; --text: #f1f1f1;
+    --subtext: #8a93a6; --accent: #f9d423; --orig: #c8cdd8; --tabbg: #11141c;
+    --green: #3ecf6e; --red: #d94343;
+  }
+  body[data-theme="light"] {
+    --bg: #f4f5f8; --panel: #ffffff; --border: #e2e5eb; --text: #1a1d24;
+    --subtext: #6b7280; --accent: #b8860b; --orig: #444b58; --tabbg: #ececf0;
+  }
+  body[data-theme="blue"] {
+    --bg: #0a1628; --panel: #102544; --border: #1c3a63; --text: #eaf2ff;
+    --subtext: #7fa8d9; --accent: #4fc3ff; --orig: #c3dafc; --tabbg: #0c1d36;
+  }
+  body[data-theme="green"] {
+    --bg: #0a1410; --panel: #102a1d; --border: #1c4530; --text: #eafff2;
+    --subtext: #7fcf9e; --accent: #3ecf6e; --orig: #c3f0d4; --tabbg: #0c1f15;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px; padding-bottom: 50px; transition: background 0.3s, color 0.3s;
+    position: relative; overflow-x: hidden;
+  }
+  .bg-blob { position: fixed; border-radius: 50%; filter: blur(70px); opacity: 0.35; z-index: -1; pointer-events: none; }
+  .bg-blob.b1 { width: 280px; height: 280px; background: var(--accent); top: -80px; left: -60px; animation: floatBlob1 18s ease-in-out infinite; }
+  .bg-blob.b2 { width: 240px; height: 240px; background: var(--green); bottom: -60px; right: -50px; animation: floatBlob2 22s ease-in-out infinite; }
+  .bg-blob.b3 { width: 200px; height: 200px; background: #4fc3ff; top: 40%; right: -70px; animation: floatBlob3 26s ease-in-out infinite; opacity: 0.2; }
+  @keyframes floatBlob1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(40px, 60px); } }
+  @keyframes floatBlob2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-30px, -50px); } }
+  @keyframes floatBlob3 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-20px, 30px) scale(1.15); } }
+  .topbar { width: 100%; max-width: 480px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .brand { font-size: 1.25rem; font-weight: 800; background: linear-gradient(90deg, var(--accent), #fffd99); -webkit-background-clip: text; background-clip: text; color: transparent; display: flex; align-items: center; gap: 6px; }
+  .topbar-actions { display: flex; gap: 6px; }
+  .icon-btn { background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 1rem; cursor: pointer; }
+  .net-status { font-size: 0.65rem; padding: 3px 8px; border-radius: 20px; margin-bottom: 10px; }
+  .net-status.online { background: rgba(62,207,110,0.15); color: var(--green); }
+  .net-status.offline { background: rgba(217,67,67,0.15); color: var(--red); }
+
+  .tabs { width: 100%; max-width: 480px; display: flex; background: var(--tabbg); border-radius: 12px; padding: 4px; margin-bottom: 14px; gap: 4px; }
+  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 0.74rem; font-weight: 600; color: var(--subtext); cursor: pointer; }
+  .tab.active { background: var(--panel); color: var(--accent); }
+  .view { width: 100%; max-width: 480px; } .view.hidden { display: none; }
+
+  .panel { width: 100%; background: rgba(21,26,36,0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 22px; padding: 16px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 8px 32px rgba(0,0,0,0.3); transition: all 0.3s; }
+  body[data-theme="light"] .panel { background: rgba(255,255,255,0.75); border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+  body[data-theme="blue"] .panel { background: rgba(16,37,68,0.75); border: 1px solid rgba(79,195,255,0.15); }
+  body[data-theme="green"] .panel { background: rgba(16,42,29,0.75); border: 1px solid rgba(62,207,110,0.15); }
+  .panel.active { border-color: var(--accent) !important; box-shadow: 0 0 0 2px rgba(249,212,35,0.2), 0 8px 32px rgba(0,0,0,0.3); }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .label { font-size: 0.75rem; color: var(--subtext); letter-spacing: 0.04em; text-transform: uppercase; }
+  select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.95rem; }
+
+  .input-row { display: flex; gap: 8px; margin-top: 12px; }
+  .text-input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 0.9rem; resize: none; font-family: inherit; }
+  .send-btn { background: var(--accent); color: #1a1d24; border: none; border-radius: 12px; padding: 0 16px; font-weight: 800; cursor: pointer; }
+
+  .mic-btn { width: 100%; margin-top: 10px; padding: 14px; border: none; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; background: #1f2533; color: #fff; }
+  body[data-theme="light"] .mic-btn { background: #2a3142; }
+  .mic-btn.listening { background: var(--red); animation: pulse 1.1s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(217,67,67,0.5); } 70% { box-shadow: 0 0 0 14px rgba(217,67,67,0); } 100% { box-shadow: 0 0 0 0 rgba(217,67,67,0); } }
+
+  .text-block { margin-top: 12px; min-height: 30px; }
+  .original { color: var(--orig); font-size: 0.95rem; }
+  .translated-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; }
+  .translated { color: var(--accent); font-size: 1.1rem; font-weight: 600; flex: 1; }
+  .mini-btn { background: none; border: none; font-size: 1rem; cursor: pointer; color: var(--subtext); padding: 2px 4px; }
+  .mini-btn.fav-on { color: var(--accent); }
+  .swap-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -6px 0 0; }
+  .swap-icon { text-align: center; color: var(--subtext); font-size: 1.4rem; }
+  .swap-btn { background: var(--panel); border: 1px solid var(--border); border-radius: 50%; width: 38px; height: 38px; color: var(--accent); font-size: 1.1rem; cursor: pointer; }
+  .status { font-size: 0.78rem; color: var(--subtext); text-align: center; min-height: 18px; margin-top: 4px; }
+  .footer-note { font-size: 0.72rem; color: var(--subtext); text-align: center; max-width: 480px; margin-top: 6px; line-height: 1.4; opacity: 0.7; }
+
+  /* WAVEFORM */
+  .waveform { display: none; align-items: center; justify-content: center; gap: 3px; height: 36px; margin-top: 10px; }
+  .waveform.active { display: flex; }
+  .waveform span { display: inline-block; width: 4px; border-radius: 4px; background: var(--accent); animation: wave 1s ease-in-out infinite; }
+  .waveform span:nth-child(1) { animation-delay: 0s; }
+  .waveform span:nth-child(2) { animation-delay: 0.1s; }
+  .waveform span:nth-child(3) { animation-delay: 0.2s; }
+  .waveform span:nth-child(4) { animation-delay: 0.3s; }
+  .waveform span:nth-child(5) { animation-delay: 0.4s; }
+  .waveform span:nth-child(6) { animation-delay: 0.3s; }
+  .waveform span:nth-child(7) { animation-delay: 0.2s; }
+  .waveform span:nth-child(8) { animation-delay: 0.1s; }
+  .waveform span:nth-child(9) { animation-delay: 0s; }
+  @keyframes wave { 0%,100% { height: 6px; opacity: 0.4; } 50% { height: 28px; opacity: 1; } }
+
+  /* AUTO DETECT BADGE */
+  .detected-lang { display: inline-block; background: rgba(249,212,35,0.15); border: 1px solid var(--accent); color: var(--accent); border-radius: 20px; font-size: 0.7rem; font-weight: 700; padding: 3px 10px; margin-top: 6px; animation: fadeIn 0.3s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* GAMIFICATION */
+  .gamification-bar { width: 100%; max-width: 480px; background: rgba(21,26,36,0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 12px 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .streak-block { display: flex; align-items: center; gap: 6px; }
+  .streak-num { font-size: 1.3rem; font-weight: 900; color: var(--accent); }
+  .streak-lbl { font-size: 0.68rem; color: var(--subtext); }
+  .badges-row { display: flex; gap: 5px; }
+  .badge { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); filter: grayscale(1); transition: 0.3s; }
+  .badge.earned { filter: grayscale(0); background: rgba(249,212,35,0.15); border-color: var(--accent); box-shadow: 0 0 8px rgba(249,212,35,0.3); }
+  .badge-toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #1a1d24; border-radius: 30px; padding: 10px 22px; font-weight: 800; font-size: 0.85rem; z-index: 999; animation: toastPop 3s forwards; }
+  @keyframes toastPop { 0% { opacity: 0; transform: translateX(-50%) translateY(20px); } 15%,85% { opacity: 1; transform: translateX(-50%) translateY(0); } 100% { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+
+  /* MISC UPGRADES */
+  .topbar { width: 100%; max-width: 480px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .tabs { width: 100%; max-width: 480px; display: flex; background: rgba(17,20,28,0.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 4px; margin-bottom: 14px; gap: 4px; }
+  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 0.74rem; font-weight: 600; color: var(--subtext); cursor: pointer; transition: 0.2s; }
+  .tab.active { background: rgba(249,212,35,0.12); color: var(--accent); }
+  .mic-btn { width: 100%; margin-top: 10px; padding: 14px; border: none; border-radius: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; background: rgba(31,37,51,0.8); color: #fff; transition: 0.2s; letter-spacing: 0.02em; }
+  .mic-btn:hover { transform: scale(1.02); }
+  .mic-btn.listening { background: linear-gradient(135deg, #d94343, #ff6b6b); animation: pulse 1.1s infinite; }
+  .stat-cards { display: flex; gap: 10px; margin-bottom: 14px; }
+  .stat-card { flex: 1; background: rgba(21,26,36,0.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 12px; text-align: center; }
+  .stat-num { font-size: 1.4rem; font-weight: 800; color: var(--accent); }
+  .stat-lbl { font-size: 0.68rem; color: var(--subtext); margin-top: 2px; }
+
+  .search-box { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 0.88rem; margin-bottom: 12px; }
+  .list-item { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .list-item .meta { font-size: 0.7rem; color: var(--subtext); margin-bottom: 4px; }
+  .list-item .orig { color: var(--orig); font-size: 0.88rem; }
+  .list-item .trans { color: var(--accent); font-weight: 600; margin-top: 4px; }
+  .list-item .actions { display: flex; gap: 10px; margin-top: 8px; }
+  .empty-state { text-align: center; color: var(--subtext); padding: 40px 10px; font-size: 0.9rem; }
+  .clear-btn { width: 100%; margin-top: 4px; padding: 10px; background: transparent; border: 1px solid var(--border); border-radius: 10px; color: var(--subtext); font-size: 0.82rem; cursor: pointer; }
+
+  .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-label { font-size: 0.9rem; }
+  .settings-sub { font-size: 0.72rem; color: var(--subtext); margin-top: 2px; }
+  .switch { position: relative; width: 44px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: var(--border); border-radius: 24px; transition: 0.2s; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.2s; }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider:before { transform: translateX(20px); }
+  input[type=range] { width: 100%; }
+
+  #installBtn { display: none; width: 100%; margin-top: 10px; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 700; font-size: 0.85rem; }
+  .quick-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 5px 10px; font-size: 0.72rem; color: var(--subtext); cursor: pointer; }
+  .theme-swatches { display: flex; gap: 10px; margin-top: 10px; }
+  .theme-swatch { width: 44px; height: 44px; border-radius: 12px; cursor: pointer; border: 2px solid transparent; position: relative; }
+  .theme-swatch.active { border-color: var(--accent); }
+  .theme-swatch.t-dark { background: linear-gradient(135deg, #151a24, #f9d423); }
+  .theme-swatch.t-light { background: linear-gradient(135deg, #ffffff, #b8860b); }
+  .theme-swatch.t-blue { background: linear-gradient(135deg, #102544, #4fc3ff); }
+  .theme-swatch.t-green { background: linear-gradient(135deg, #102a1d, #3ecf6e); }
+
+  .mode-chip { padding: 10px 16px; border-radius: 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--panel); border: 1px solid var(--border); color: var(--subtext); }
+  .mode-chip.active { background: var(--accent); color: #1a1d24; border-color: var(--accent); }
+  .phrase-category-title { font-size: 0.78rem; font-weight: 700; color: var(--subtext); text-transform: uppercase; letter-spacing: 0.05em; margin: 16px 0 8px; }
+  .phrase-item { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; transition: 0.15s; }
+  .phrase-item:active { border-color: var(--accent); }
+  .phrase-en { font-size: 0.92rem; color: var(--text); }
+  .phrase-result { color: var(--accent); font-weight: 600; font-size: 1rem; margin-top: 6px; display: none; }
+  .phrase-result.show { display: block; }
+</style>
+</head>
+<body>
+<div class="bg-blob b1"></div>
+<div class="bg-blob b2"></div>
+<div class="bg-blob b3"></div>
+
+<div class="topbar">
+  <div class="brand">⚡ GlobalTalk</div>
+  <div class="topbar-actions">
+    <button class="icon-btn" id="shareBtn">📤</button>
+    <button class="icon-btn" id="themeToggle">🌙</button>
+  </div>
+</div>
+<div class="net-status online" id="netStatus">🟢 Online</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="translate">Translate</div>
+  <div class="tab" data-tab="phrasebook">Phrasebook</div>
+  <div class="tab" data-tab="history">History</div>
+  <div class="tab" data-tab="favorites">Favorites</div>
+  <div class="tab" data-tab="settings">Settings</div>
+</div>
+
+<div class="view" id="view-translate">
+  <div class="gamification-bar" id="gamBar">
+    <div class="streak-block">
+      <span class="streak-num" id="streakNum">0</span>
+      <div><div style="font-size:1.1rem">🔥</div><div class="streak-lbl">Day Streak</div></div>
+    </div>
+    <div class="badges-row" id="badgesRow">
+      <div class="badge" data-badge="first" title="First Translation">⚡</div>
+      <div class="badge" data-badge="ten" title="10 Translations">🔟</div>
+      <div class="badge" data-badge="streak3" title="3-Day Streak">🔥</div>
+      <div class="badge" data-badge="multilang" title="5 Languages">🌍</div>
+      <div class="badge" data-badge="fav5" title="5 Favorites">⭐</div>
+    </div>
+  </div>
+
+  <div class="stat-cards">
+    <div class="stat-card"><div class="stat-num" id="statTotal">0</div><div class="stat-lbl">Translations</div></div>
+    <div class="stat-card"><div class="stat-num" id="statLangs">0</div><div class="stat-lbl">Languages Used</div></div>
+    <div class="stat-card"><div class="stat-num" id="statFavs">0</div><div class="stat-lbl">Favorites</div></div>
+  </div>
+
+  <div class="panel" id="panelA">
+    <div class="panel-head"><div class="label">Speaker A</div></div>
+    <select id="langA"></select>
+    <div class="quick-chips" id="quickA"></div>
+    <div class="input-row">
+      <textarea class="text-input" id="textInA" rows="1" placeholder="Type instead of speaking..."></textarea>
+      <button class="send-btn" id="sendA">➤</button>
+    </div>
+    <button class="mic-btn" id="btnA">🎤 Tap to Speak</button>
+    <div class="waveform" id="waveA">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div id="detectedLangA"></div>
+    <div class="text-block">
+      <div class="original" id="origA"></div>
+      <div class="translated-row" id="rowA" style="display:none;">
+        <div class="translated" id="transA"></div>
+        <button class="mini-btn" id="favA">☆</button>
+        <button class="mini-btn" id="copyA">📋</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="swap-row">
+    <div class="swap-icon">⇅</div>
+    <button class="swap-btn" id="swapLangs" title="Swap languages">⇄</button>
+  </div>
+
+  <div class="panel" id="panelB" style="margin-top: -6px;">
+    <div class="panel-head"><div class="label">Speaker B</div></div>
+    <select id="langB"></select>
+    <div class="quick-chips" id="quickB"></div>
+    <div class="input-row">
+      <textarea class="text-input" id="textInB" rows="1" placeholder="Type instead of speaking..."></textarea>
+      <button class="send-btn" id="sendB">➤</button>
+    </div>
+    <button class="mic-btn" id="btnB">🎤 Tap to Speak</button>
+    <div class="waveform" id="waveB">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div id="detectedLangB"></div>
+    <div class="text-block">
+      <div class="original" id="origB"></div>
+      <div class="translated-row" id="rowB" style="display:none;">
+        <div class="translated" id="transB"></div>
+        <button class="mini-btn" id="favB">☆</button>
+        <button class="mini-btn" id="copyB">📋</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status">Pick languages, then tap a mic or type to talk</div>
+  <button id="installBtn">📲 Install App</button>
+</div>
+
+<div class="view hidden" id="view-phrasebook">
+  <div class="panel" style="padding:12px;">
+    <div class="label" style="margin-bottom:8px;">Translate phrases into</div>
+    <select id="phraseTargetLang"></select>
+  </div>
+  <div class="quick-chips" id="modeChips" style="margin-bottom:14px;"></div>
+  <div id="phraseCategories"></div>
+</div>
+
+<div class="view hidden" id="view-history">
+  <input class="search-box" id="historySearch" placeholder="🔍 Search history..." />
+  <div id="historyList"></div>
+  <button class="clear-btn" id="exportHistory">⬇️ Export History as Text</button>
+  <button class="clear-btn" id="clearHistory">Clear History</button>
+</div>
+
+<div class="view hidden" id="view-favorites">
+  <div id="favoritesList"></div>
+</div>
+
+<div class="view hidden" id="view-settings">
+  <div class="panel">
+    <div class="settings-row">
+      <div><div class="settings-label">Auto-speak translations</div><div class="settings-sub">Speak result out loud automatically</div></div>
+      <label class="switch"><input type="checkbox" id="autoSpeakToggle" checked><span class="slider"></span></label>
+    </div>
+    <div class="settings-row">
+      <div><div class="settings-label">Vibrate on listen</div><div class="settings-sub">Haptic feedback when mic starts</div></div>
+      <label class="switch"><input type="checkbox" id="vibrateToggle" checked><span class="slider"></span></label>
+    </div>
+    <div class="settings-row" style="display:block;">
+      <div class="settings-label">Speech rate</div>
+      <div class="settings-sub">Adjust how fast translations are spoken</div>
+      <input type="range" id="rateSlider" min="0.5" max="1.5" step="0.1" value="1" />
+    </div>
+    <div class="settings-row" style="display:block;">
+      <div class="settings-label">Theme</div>
+      <div class="settings-sub">Choose your favorite color theme</div>
+      <div class="theme-swatches" id="themeSwatches">
+        <div class="theme-swatch t-dark" data-theme="dark" title="Dark"></div>
+        <div class="theme-swatch t-light" data-theme="light" title="Light"></div>
+        <div class="theme-swatch t-blue" data-theme="blue" title="Blue"></div>
+        <div class="theme-swatch t-green" data-theme="green" title="Green"></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="settings-row" style="display:block;">
+      <div class="settings-label">About GlobalTalk</div>
+      <div class="settings-sub">Two-way instant voice translator. Speech recognition needs internet. Translation by Google Translate. All history, favorites, and settings are stored only on this device.</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">Made with ⚡ — works offline once installed (translation needs internet).</div>
+
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* THEME */
+const themeToggle = document.getElementById('themeToggle');
+const THEME_ICONS = { dark: '🌙', light: '☀️', blue: '🌊', green: '🌿' };
+function applyTheme(t) {
+  document.body.setAttribute('data-theme', t);
+  themeToggle.textContent = THEME_ICONS[t] || '🌙';
+  localStorage.setItem('lb-theme', t);
+  document.querySelectorAll('.theme-swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.theme === t));
+}
+applyTheme(localStorage.getItem('lb-theme') || 'dark');
+const THEME_ORDER = ['dark', 'light', 'blue', 'green'];
+function cycleTheme() {
+  const current = document.body.getAttribute('data-theme') || 'dark';
+  const next = THEME_ORDER[(THEME_ORDER.indexOf(current) + 1) % THEME_ORDER.length];
+  applyTheme(next);
+}
+themeToggle.addEventListener('click', cycleTheme);
+document.querySelectorAll('.theme-swatch').forEach(sw => {
+  sw.addEventListener('click', () => applyTheme(sw.dataset.theme));
+});
+
+/* NETWORK STATUS */
+function updateNetStatus() {
+  const el = document.getElementById('netStatus');
+  if (navigator.onLine) { el.textContent = '🟢 Online'; el.className = 'net-status online'; }
+  else { el.textContent = '🔴 Offline — translation needs internet'; el.className = 'net-status offline'; }
+}
+window.addEventListener('online', updateNetStatus);
+window.addEventListener('offline', updateNetStatus);
+updateNetStatus();
+
+/* SHARE */
+document.getElementById('shareBtn').addEventListener('click', async () => {
+  const shareData = { title: 'GlobalTalk', text: 'Check out this instant translator app!', url: location.href };
+  if (navigator.share) { try { await navigator.share(shareData); } catch(e) {} }
+  else { navigator.clipboard?.writeText(location.href); alert('Link copied to clipboard!'); }
+});
+
+/* TABS */
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+    document.getElementById('view-' + tab.dataset.tab).classList.remove('hidden');
+    if (tab.dataset.tab === 'history') renderHistory();
+    if (tab.dataset.tab === 'favorites') renderFavorites();
+    if (tab.dataset.tab === 'translate') updateStats();
+    if (tab.dataset.tab === 'phrasebook') initPhrasebook();
+  });
+});
+
+/* INSTALL PROMPT */
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredPrompt = e;
+  document.getElementById('installBtn').style.display = 'block';
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; document.getElementById('installBtn').style.display = 'none'; }
+});
+
+/* LANGUAGES */
+const LANGS = [
+  ["en-US","English","en"],["hi-IN","Hindi","hi"],["ar-SA","Arabic","ar"],["zh-CN","Chinese (Mandarin)","zh-CN"],
+  ["es-ES","Spanish","es"],["fr-FR","French","fr"],["ja-JP","Japanese","ja"],["de-DE","German","de"],
+  ["pt-BR","Portuguese","pt"],["ru-RU","Russian","ru"],["ko-KR","Korean","ko"],["it-IT","Italian","it"],
+  ["bn-IN","Bengali","bn"],["ur-PK","Urdu","ur"],["tr-TR","Turkish","tr"],["vi-VN","Vietnamese","vi"],
+  ["th-TH","Thai","th"],["id-ID","Indonesian","id"],["nl-NL","Dutch","nl"],["pl-PL","Polish","pl"],
+  ["ta-IN","Tamil","ta"],["te-IN","Telugu","te"],["mr-IN","Marathi","mr"],["gu-IN","Gujarati","gu"],
+  ["kn-IN","Kannada","kn"],["ml-IN","Malayalam","ml"],["pa-IN","Punjabi","pa"],["or-IN","Odia","or"],
+  ["as-IN","Assamese","as"],["sd-IN","Sindhi","sd"],["ne-NP","Nepali","ne"],
+  ["sa-IN","Sanskrit","sa"],["kok-IN","Konkani","gom"],["mai-IN","Maithili","mai"],["bho-IN","Bhojpuri","bho"]
+];
+function fillSelect(sel, defaultCode) {
+  LANGS.forEach(([code, name]) => {
+    const opt = document.createElement("option");
+    opt.value = code; opt.textContent = name;
+    if (code === defaultCode) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+const langA = document.getElementById("langA");
+const langB = document.getElementById("langB");
+fillSelect(langA, "en-US");
+fillSelect(langB, "hi-IN");
+
+/* QUICK CHIPS (recent languages) */
+function loadRecentLangs() { try { return JSON.parse(localStorage.getItem('lb-recent-langs') || '[]'); } catch(e) { return []; } }
+function addRecentLang(code) {
+  let r = loadRecentLangs().filter(c => c !== code);
+  r.unshift(code);
+  r = r.slice(0, 5);
+  localStorage.setItem('lb-recent-langs', JSON.stringify(r));
+  renderChips();
+}
+function renderChips() {
+  const recent = loadRecentLangs();
+  [['quickA', langA], ['quickB', langB]].forEach(([elId, sel]) => {
+    const el = document.getElementById(elId);
+    el.innerHTML = recent.map(code => {
+      const entry = LANGS.find(l => l[0] === code);
+      if (!entry) return '';
+      return `<span class="chip" data-code="${code}" data-target="${elId}">${entry[1]}</span>`;
+    }).join('');
+  });
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const target = chip.dataset.target === 'quickA' ? langA : langB;
+      target.value = chip.dataset.code;
+    });
+  });
+}
+renderChips();
+
+/* SWAP LANGUAGES */
+document.getElementById('swapLangs').addEventListener('click', () => {
+  const tmp = langA.value;
+  langA.value = langB.value;
+  langB.value = tmp;
+});
+
+const statusEl = document.getElementById("status");
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRecognition) statusEl.textContent = "Speech recognition not supported. Use Chrome.";
+
+function getShortCode(speechCode) { const e = LANGS.find(l => l[0] === speechCode); return e ? e[2] : "en"; }
+function getLangName(speechCode) { const e = LANGS.find(l => l[0] === speechCode); return e ? e[1] : speechCode; }
+
+async function translateText(text, fromCode, toCode) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${fromCode}&tl=${toCode}&dt=t&q=${encodeURIComponent(text)}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  return data[0].map(seg => seg[0]).join("");
+}
+
+/* STORAGE */
+function loadHistory() { try { return JSON.parse(localStorage.getItem('lb-history') || '[]'); } catch(e) { return []; } }
+function saveHistory(arr) { localStorage.setItem('lb-history', JSON.stringify(arr.slice(0,200))); updateStats(); }
+function loadFavorites() { try { return JSON.parse(localStorage.getItem('lb-favorites') || '[]'); } catch(e) { return []; } }
+function saveFavorites(arr) { localStorage.setItem('lb-favorites', JSON.stringify(arr)); updateStats(); }
+function addToHistory(entry) { const h = loadHistory(); h.unshift(entry); saveHistory(h); }
+
+function updateStats() {
+  const h = loadHistory();
+  const f = loadFavorites();
+  const langsUsed = new Set();
+  h.forEach(e => { langsUsed.add(e.fromName); langsUsed.add(e.toName); });
+  document.getElementById('statTotal').textContent = h.length;
+  document.getElementById('statLangs').textContent = langsUsed.size;
+  document.getElementById('statFavs').textContent = f.length;
+}
+updateStats();
+
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function isFav(item) { return loadFavorites().some(f => f.original === item.original && f.translated === item.translated); }
+
+function renderHistory(filter) {
+  const list = document.getElementById('historyList');
+  let h = loadHistory();
+  if (filter) {
+    const q = filter.toLowerCase();
+    h = h.filter(e => e.original.toLowerCase().includes(q) || e.translated.toLowerCase().includes(q));
+  }
+  if (!h.length) { list.innerHTML = '<div class="empty-state">No conversations found.</div>'; return; }
+  list.innerHTML = h.map((item) => {
+    const origIdx = loadHistory().indexOf(item);
+    return `
+    <div class="list-item">
+      <div class="meta">${item.fromName} → ${item.toName} · ${new Date(item.time).toLocaleString()}</div>
+      <div class="orig">${escapeHtml(item.original)}</div>
+      <div class="trans">${escapeHtml(item.translated)}</div>
+      <div class="actions">
+        <button class="mini-btn" onclick="toggleFavFromHistory(${origIdx})">${isFav(item) ? '★' : '☆'}</button>
+        <button class="mini-btn" onclick="copyToClipboard('${encodeURIComponent(item.translated)}')">📋</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+document.getElementById('historySearch').addEventListener('input', (e) => renderHistory(e.target.value));
+
+function renderFavorites() {
+  const list = document.getElementById('favoritesList');
+  const f = loadFavorites();
+  if (!f.length) { list.innerHTML = '<div class="empty-state">No favorites yet. Tap ☆ on any translation to save it.</div>'; return; }
+  list.innerHTML = f.map((item, idx) => `
+    <div class="list-item">
+      <div class="meta">${item.fromName} → ${item.toName}</div>
+      <div class="orig">${escapeHtml(item.original)}</div>
+      <div class="trans">${escapeHtml(item.translated)}</div>
+      <div class="actions">
+        <button class="mini-btn fav-on" onclick="removeFavorite(${idx})">★ Remove</button>
+        <button class="mini-btn" onclick="copyToClipboard('${encodeURIComponent(item.translated)}')">📋</button>
+      </div>
+    </div>`).join('');
+}
+
+function toggleFavFromHistory(idx) {
+  const h = loadHistory(); const item = h[idx]; let f = loadFavorites();
+  if (isFav(item)) f = f.filter(x => !(x.original === item.original && x.translated === item.translated));
+  else f.unshift(item);
+  saveFavorites(f); renderHistory(document.getElementById('historySearch').value);
+}
+function removeFavorite(idx) { const f = loadFavorites(); f.splice(idx, 1); saveFavorites(f); renderFavorites(); }
+function copyToClipboard(encoded) { navigator.clipboard?.writeText(decodeURIComponent(encoded)); }
+
+document.getElementById('clearHistory').addEventListener('click', () => {
+  if (confirm('Clear all history?')) { saveHistory([]); renderHistory(); }
+});
+document.getElementById('exportHistory').addEventListener('click', () => {
+  const h = loadHistory();
+  if (!h.length) { alert('No history to export.'); return; }
+  const text = h.map(e => `[${new Date(e.time).toLocaleString()}] ${e.fromName} → ${e.toName}\n${e.original}\n→ ${e.translated}\n`).join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'linguabolt-history.txt'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* SETTINGS */
+const autoSpeakToggle = document.getElementById('autoSpeakToggle');
+const vibrateToggle = document.getElementById('vibrateToggle');
+const rateSlider = document.getElementById('rateSlider');
+autoSpeakToggle.checked = localStorage.getItem('lb-autospeak') !== 'false';
+vibrateToggle.checked = localStorage.getItem('lb-vibrate') !== 'false';
+rateSlider.value = localStorage.getItem('lb-rate') || '1';
+autoSpeakToggle.addEventListener('change', () => localStorage.setItem('lb-autospeak', autoSpeakToggle.checked));
+vibrateToggle.addEventListener('change', () => localStorage.setItem('lb-vibrate', vibrateToggle.checked));
+rateSlider.addEventListener('change', () => localStorage.setItem('lb-rate', rateSlider.value));
+
+/* CORE TRANSLATE+SPEAK LOGIC (shared by mic and text input) */
+async function processTranslation(text, srcLangSel, dstLangSel, origEl, transEl, rowEl, favBtn, copyBtn, setCurrentEntry) {
+  origEl.textContent = text;
+  statusEl.textContent = "Translating...";
+  const fromCode = getShortCode(srcLangSel.value);
+  const toCode = getShortCode(dstLangSel.value);
+  try {
+    const translated = await translateText(text, fromCode, toCode);
+    transEl.textContent = translated;
+    rowEl.style.display = 'flex';
+    const entry = { original: text, translated, fromName: getLangName(srcLangSel.value), toName: getLangName(dstLangSel.value), time: Date.now() };
+    setCurrentEntry(entry);
+    favBtn.textContent = isFav(entry) ? '★' : '☆';
+    favBtn.classList.toggle('fav-on', isFav(entry));
+    addToHistory(entry);
+    addRecentLang(srcLangSel.value);
+    addRecentLang(dstLangSel.value);
+    checkBadges();
+
+    if (autoSpeakToggle.checked) {
+      statusEl.textContent = "Speaking translation...";
+      const utter = new SpeechSynthesisUtterance(translated);
+      utter.lang = dstLangSel.value;
+      utter.rate = parseFloat(rateSlider.value);
+      utter.onend = () => { statusEl.textContent = "Done. Tap a mic to talk again."; };
+      speechSynthesis.speak(utter);
+    } else {
+      statusEl.textContent = "Done. Tap a mic to talk again.";
+    }
+  } catch (err) {
+    statusEl.textContent = "Translation error — check your internet.";
+    console.error(err);
+  }
+}
+
+function setupSpeaker(btnId, origId, transId, rowId, favId, copyId, textInId, sendId, srcLangSel, dstLangSel, panelId, waveId, detectedId) {
+  const btn = document.getElementById(btnId);
+  const origEl = document.getElementById(origId);
+  const transEl = document.getElementById(transId);
+  const rowEl = document.getElementById(rowId);
+  const favBtn = document.getElementById(favId);
+  const copyBtn = document.getElementById(copyId);
+  const textIn = document.getElementById(textInId);
+  const sendBtn = document.getElementById(sendId);
+  const panel = document.getElementById(panelId);
+
+  let currentEntry = null;
+  const setCurrentEntry = (e) => { currentEntry = e; };
+
+  favBtn.addEventListener('click', () => {
+    if (!currentEntry) return;
+    let f = loadFavorites();
+    if (isFav(currentEntry)) { f = f.filter(x => !(x.original === currentEntry.original && x.translated === currentEntry.translated)); favBtn.textContent = '☆'; favBtn.classList.remove('fav-on'); }
+    else { f.unshift(currentEntry); favBtn.textContent = '★'; favBtn.classList.add('fav-on'); }
+    saveFavorites(f);
+  });
+  copyBtn.addEventListener('click', () => { if (currentEntry) navigator.clipboard?.writeText(currentEntry.translated); });
+
+  sendBtn.addEventListener('click', () => {
+    const text = textIn.value.trim();
+    if (!text) return;
+    processTranslation(text, srcLangSel, dstLangSel, origEl, transEl, rowEl, favBtn, copyBtn, setCurrentEntry);
+    textIn.value = '';
+  });
+  textIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); } });
+
+  if (!SpeechRecognition) { btn.disabled = true; return; }
+  let recognition = null;
+  let listening = false;
+
+  btn.addEventListener("click", () => {
+    if (listening) { recognition && recognition.stop(); return; }
+    recognition = new SpeechRecognition();
+    recognition.lang = srcLangSel.value;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    listening = true;
+    btn.classList.add("listening");
+    btn.textContent = "🔴 Listening...";
+    panel.classList.add("active");
+    statusEl.textContent = "Listening for speech...";
+    rowEl.style.display = 'none';
+    if (waveId) showWave(waveId, true);
+    if (detectedId) document.getElementById(detectedId).innerHTML = '';
+    if (vibrateToggle.checked && navigator.vibrate) navigator.vibrate(80);
+    recognition.start();
+
+    recognition.onresult = async (event) => {
+      const text = event.results[0][0].transcript;
+      if (waveId) showWave(waveId, false);
+      // Auto language detect
+      if (detectedId) {
+        const detCode = await detectLanguage(text);
+        if (detCode) {
+          showDetectedLang(detectedId, detCode);
+          const match = LANGS.find(l => l[2] === detCode || l[0].toLowerCase().startsWith(detCode.toLowerCase()));
+          if (match && match[0] !== srcLangSel.value) srcLangSel.value = match[0];
+        }
+      }
+      processTranslation(text, srcLangSel, dstLangSel, origEl, transEl, rowEl, favBtn, copyBtn, setCurrentEntry);
+    };
+    recognition.onerror = (e) => { statusEl.textContent = "Mic error: " + e.error; if (waveId) showWave(waveId, false); };
+    recognition.onend = () => { listening = false; btn.classList.remove("listening"); btn.textContent = "🎤 Tap to Speak"; panel.classList.remove("active"); if (waveId) showWave(waveId, false); };
+  });
+}
+
+setupSpeaker("btnA", "origA", "transA", "rowA", "favA", "copyA", "textInA", "sendA", langA, langB, "panelA", "waveA", "detectedLangA");
+setupSpeaker("btnB", "origB", "transB", "rowB", "favB", "copyB", "textInB", "sendB", langB, langA, "panelB", "waveB", "detectedLangB");
+
+/* ===================== GAMIFICATION ===================== */
+const BADGES_DEF = [
+  { id: 'first', label: '⚡ First Translation!', check: (h,f,s) => h.length >= 1 },
+  { id: 'ten', label: '🔟 10 Translations!', check: (h,f,s) => h.length >= 10 },
+  { id: 'streak3', label: '🔥 3-Day Streak!', check: (h,f,s) => s >= 3 },
+  { id: 'multilang', label: '🌍 5 Languages Used!', check: (h,f,s) => { const l = new Set(); h.forEach(e=>{l.add(e.fromName);l.add(e.toName);}); return l.size >= 5; } },
+  { id: 'fav5', label: '⭐ 5 Favorites!', check: (h,f,s) => f.length >= 5 }
+];
+
+function loadStreak() {
+  const data = JSON.parse(localStorage.getItem('lb-streak') || '{"count":0,"lastDate":""}');
+  const today = new Date().toDateString();
+  const yesterday = new Date(Date.now()-86400000).toDateString();
+  if (data.lastDate === today) return data.count;
+  if (data.lastDate === yesterday) {
+    data.count += 1;
+    data.lastDate = today;
+  } else {
+    data.count = 1;
+    data.lastDate = today;
+  }
+  localStorage.setItem('lb-streak', JSON.stringify(data));
+  return data.count;
+}
+
+function loadEarnedBadges() { try { return JSON.parse(localStorage.getItem('lb-badges') || '[]'); } catch(e){ return []; } }
+
+function checkBadges() {
+  const h = loadHistory(), f = loadFavorites(), s = loadStreak();
+  const earned = loadEarnedBadges();
+  const newlyEarned = [];
+  BADGES_DEF.forEach(b => {
+    if (!earned.includes(b.id) && b.check(h,f,s)) {
+      earned.push(b.id);
+      newlyEarned.push(b.label);
+    }
+  });
+  localStorage.setItem('lb-badges', JSON.stringify(earned));
+  if (newlyEarned.length) {
+    newlyEarned.forEach(label => showBadgeToast(label));
+  }
+  renderBadges(earned, s);
+}
+
+function showBadgeToast(label) {
+  const el = document.createElement('div');
+  el.className = 'badge-toast';
+  el.textContent = '🏆 Badge Earned: ' + label;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3100);
+}
+
+function renderBadges(earned, streak) {
+  document.getElementById('streakNum').textContent = streak || loadStreak();
+  const badgeEls = document.querySelectorAll('[data-badge]');
+  const earnedList = earned || loadEarnedBadges();
+  badgeEls.forEach(el => el.classList.toggle('earned', earnedList.includes(el.dataset.badge)));
+}
+
+renderBadges(loadEarnedBadges(), loadStreak());
+
+/* ===================== WAVEFORM ===================== */
+function showWave(id, active) {
+  document.getElementById(id).classList.toggle('active', active);
+}
+
+/* ===================== AUTO LANGUAGE DETECT ===================== */
+async function detectLanguage(text) {
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    return data[2] || null;
+  } catch(e) { return null; }
+}
+
+function showDetectedLang(elId, code) {
+  const el = document.getElementById(elId);
+  if (!code) { el.innerHTML = ''; return; }
+  const name = LANGS.find(l => l[2] === code || l[0].startsWith(code));
+  el.innerHTML = `<span class="detected-lang">🔍 Detected: ${name ? name[1] : code}</span>`;
+}
+
+/* ===================== PHRASEBOOK ===================== */
+const PHRASE_MODES = {
+  travel: { label: "✈️ Travel", categories: {
+    "Airport & Transit": [
+      "Where is the immigration counter?",
+      "I am here on a tourist visa.",
+      "Where can I collect my luggage?",
+      "Where is the taxi stand?",
+      "How much does this ride cost?",
+      "Please take me to this address."
+    ],
+    "Hotel": [
+      "I have a room reservation.",
+      "Can I get an extra blanket?",
+      "What time is checkout?",
+      "Is breakfast included?",
+      "The Wi-Fi is not working."
+    ],
+    "Food & Shopping": [
+      "I am vegetarian, no meat please.",
+      "How much does this cost?",
+      "Can you give me a discount?",
+      "Where is the nearest supermarket?",
+      "The bill, please."
+    ],
+    "Emergency": [
+      "I need a doctor.",
+      "Please call the police.",
+      "I have lost my passport.",
+      "Where is the nearest hospital?",
+      "I do not understand, please speak slowly."
+    ]
+  }},
+  study: { label: "🎓 Study Abroad", categories: {
+    "University": [
+      "Where is the admissions office?",
+      "I am a new international student.",
+      "Where is my classroom?",
+      "When does the semester start?",
+      "Can you help me with my timetable?"
+    ],
+    "Accommodation": [
+      "I am looking for student housing.",
+      "Is this room available for rent?",
+      "What is included in the rent?",
+      "How do I pay the deposit?"
+    ],
+    "Visa & Documents": [
+      "I need to renew my student visa.",
+      "Where do I submit my documents?",
+      "I need a bank account as a student.",
+      "How do I get a student ID card?"
+    ],
+    "Daily Life": [
+      "Where is the nearest grocery store?",
+      "How do I use public transport here?",
+      "Can you recommend a part-time job for students?"
+    ]
+  }},
+  business: { label: "💼 Business", categories: {
+    "Meetings": [
+      "Thank you for meeting with me today.",
+      "Let's discuss the contract terms.",
+      "Can we schedule a follow-up call?",
+      "I will send you the proposal by email.",
+      "What is your timeline for this project?"
+    ],
+    "Negotiation": [
+      "Can we discuss the pricing?",
+      "We are looking for a long-term partnership.",
+      "Please send me your best offer.",
+      "I need to consult my team before deciding."
+    ],
+    "Formal Communication": [
+      "It is a pleasure to do business with you.",
+      "I look forward to your response.",
+      "Please find the documents attached.",
+      "Thank you for your time and consideration."
+    ]
+  }},
+  work: { label: "🛠️ Work Abroad", categories: {
+    "Job Site": [
+      "I am ready to start work.",
+      "Where is the safety equipment?",
+      "I do not understand the instructions, please repeat.",
+      "What time does my shift start?",
+      "I need a break."
+    ],
+    "Contract & Payment": [
+      "When will I receive my salary?",
+      "Can I see a copy of my contract?",
+      "I have not received my payment yet.",
+      "How many working hours per day?"
+    ],
+    "Daily Needs": [
+      "Where is the labor camp office?",
+      "I need to send money home.",
+      "Where can I buy a local SIM card?",
+      "I am not feeling well, I need rest."
+    ]
+  }}
+};
+
+let currentMode = localStorage.getItem('lb-mode') || 'travel';
+const phraseTargetLang = document.getElementById('phraseTargetLang');
+fillSelect(phraseTargetLang, "hi-IN");
+phraseTargetLang.value = localStorage.getItem('lb-phrase-lang') || "hi-IN";
+phraseTargetLang.addEventListener('change', () => {
+  localStorage.setItem('lb-phrase-lang', phraseTargetLang.value);
+  renderPhrases();
+});
+
+function renderModeChips() {
+  const el = document.getElementById('modeChips');
+  el.innerHTML = Object.keys(PHRASE_MODES).map(key => {
+    const m = PHRASE_MODES[key];
+    return `<span class="mode-chip ${key === currentMode ? 'active' : ''}" data-mode="${key}">${m.label}</span>`;
+  }).join('');
+  el.querySelectorAll('.mode-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      currentMode = chip.dataset.mode;
+      localStorage.setItem('lb-mode', currentMode);
+      renderModeChips();
+      renderPhrases();
+    });
+  });
+}
+
+function renderPhrases() {
+  const container = document.getElementById('phraseCategories');
+  const mode = PHRASE_MODES[currentMode];
+  container.innerHTML = Object.entries(mode.categories).map(([catName, phrases]) => `
+    <div class="phrase-category-title">${catName}</div>
+    ${phrases.map((p, i) => `
+      <div class="phrase-item" data-phrase="${escapeHtml(p)}">
+        <div class="phrase-en">${escapeHtml(p)}</div>
+        <div class="phrase-result"></div>
+      </div>
+    `).join('')}
+  `).join('');
+
+  container.querySelectorAll('.phrase-item').forEach(item => {
+    item.addEventListener('click', async () => {
+      const phrase = item.dataset.phrase;
+      const resultEl = item.querySelector('.phrase-result');
+      if (resultEl.classList.contains('show')) {
+        const utter = new SpeechSynthesisUtterance(resultEl.textContent);
+        utter.lang = phraseTargetLang.value;
+        utter.rate = parseFloat(rateSlider.value || 1);
+        speechSynthesis.speak(utter);
+        return;
+      }
+      resultEl.textContent = "Translating...";
+      resultEl.classList.add('show');
+      try {
+        const toCode = getShortCode(phraseTargetLang.value);
+        const translated = await translateText(phrase, "en", toCode);
+        resultEl.textContent = translated;
+        addToHistory({ original: phrase, translated, fromName: "English", toName: getLangName(phraseTargetLang.value), time: Date.now() });
+        const utter = new SpeechSynthesisUtterance(translated);
+        utter.lang = phraseTargetLang.value;
+        utter.rate = parseFloat(rateSlider.value || 1);
+        speechSynthesis.speak(utter);
+      } catch (e) {
+        resultEl.textContent = "Translation failed — check internet.";
+      }
+    });
+  });
+}
+
+function initPhrasebook() {
+  renderModeChips();
+  renderPhrases();
+}
+</script>
+
+</body>
+</html>
